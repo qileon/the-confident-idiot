@@ -73,3 +73,36 @@ The second and third network in the demo were trained with all four kinds of jun
 - MNIST and EMNIST both come from the NIST handwriting collections, so some digits may be in both.
 - Half of the digits of the third network are EMNIST images, so it saw this style in training. I did not test a third collection.
 - The scribbles are drawn by my own code. Other scribbles may give other numbers.
+
+## Run it
+
+```bash
+pip install -r requirements.txt
+python prepare_data.py            # downloads about 140 MB into ../data
+python -m unittest discover tests # checks on the parts that could fake the result
+python run_all.py                 # main experiment, skips results that exist
+python style_check.py             # the test with digits from the other collection
+python figures.py                 # figures and docs/results.md
+python export_demo.py             # networks for the browser demo
+node tests/net.test.js            # checks the browser network against PyTorch
+```
+
+The results are already in `results/`. Delete that folder first if you want to train everything again.
+
+Everything uses 10 random seeds, and the group of five networks was tested twice. `style_check.py` trains its networks again, so its numbers can differ a little from the main experiment. All numbers, also for a second network type, are in [docs/results.md](docs/results.md).
+
+## Files
+
+```text
+idiot/data.py         digits, strange images and junk
+idiot/scribbles.py    draws the scribbles
+idiot/nets.py         the two network types
+idiot/scores.py       the ways to say "I don't know"
+idiot/experiment.py   one network from start to finish
+style_check.py        the test with digits from another collection
+docs/                 browser demo and results table
+```
+
+## Data and license
+
+The code is under the MIT license. MNIST is by Y. LeCun, C. Cortes and C. J. C. Burges, Fashion-MNIST by Zalando Research, and EMNIST by G. Cohen, S. Afshar, J. Tapson and A. van Schaik.
