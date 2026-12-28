@@ -166,3 +166,49 @@ def load_data(
         letters_x_train=letters["x_train"],
         device=device,
     )
+
+
+def make_junk_train(
+    bundle: DatasetBundle,
+    kind: str,
+    seed: int,
+    n_junk: Optional[int] = None,
+) -> torch.Tensor:
+    """Create uint8 junk training images on bundle.device from train splits or fresh seeds."""
+    if kind not in JUNK_KINDS:
+        raise ValueError(f"Unknown junk kind: {kind}")
+    if n_junk is None:
+        n_train = int(bundle.x_train.shape[0])
+        n_junk = 5500 if n_train >= 55000 else max(4, n_train // 10)
+
+    base = JUNK_TRAIN_BASE_SEED + seed * 100
+
+    def _one_kind(k: str, count: int, offset: int) -> np.ndarray:
+        if k == "uniform":
+            rng = np.random.default_rng(base + offset)
+            return rng.integers(0, 256, size=(count, 28, 28), dtype=np.uint8)
+        if k == "scribbles":
+            return make_scribbles(count, seed=base + offset)
+        if k == "clothes":
+            idx = _sample_indices(len(bundle.fashion_x_train), count, base + offset)
+            return bundle.fashion_x_train[idx].copy()
+        if k == "letters":
+            idx = _sample_indices(len(bundle.letters_x_train), count, base + offset)
+            return bundle.letters_x_train[idx].copy()
+        raise ValueError(f"Unknown junk kind: {k}")
+
+    if kind == "all":
+        parts = []
+        subkinds = ("uniform", "scribbles", "clothes", "letters")
+        q, r = divmod(n_junk, len(subkinds))
+        for i, sk in enumerate(subkinds):
+            count = q + (1 if i < r else 0)
+            parts.append(_one_kind(sk, count, offset=10 + i))
+        arr = np.concatenate(parts, axis=0)
+        rng = np.random.default_rng(base + 20)
+        arr = arr[rng.permutation(len(arr))]
+    else:
+        offsets = {"uniform": 1, "scribbles": 2, "clothes": 3, "letters": 4}
+        arr = _one_kind(kind, n_junk, offset=offsets[kind])
+
+    return torch.from_numpy(arr).to(device=bundle.device, dtype=torch.uint8)
