@@ -71,3 +71,47 @@ def ensemble_probs(logits_list: Sequence) -> np.ndarray:
 
 def ensemble_score(logits_list: Sequence) -> np.ndarray:
     return np.max(ensemble_probs(logits_list), axis=-1)
+
+
+def fit_mahalanobis(
+    features,
+    labels,
+    num_classes: int = 10,
+    ridge: float = 1e-3,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Fit class means and regularized shared precision matrix."""
+    h = _to_np(features).astype(np.float64)
+    y = _to_np(labels).astype(np.int64)
+    n, dim = h.shape
+    means = np.zeros((num_classes, dim), dtype=np.float64)
+    for c in range(num_classes):
+        mask = y == c
+        if np.any(mask):
+            means[c] = h[mask].mean(axis=0)
+    diff = h - means[y]
+    cov = (diff.T @ diff) / max(1, n)
+    cov.flat[:: dim + 1] += ridge
+    precision = np.linalg.inv(cov)
+    return means, precision
+
+
+def mahalanobis_score(
+    features,
+    means: np.ndarray,
+    precision: np.ndarray,
+    chunk_size: int = 2048,
+) -> np.ndarray:
+    """Return minus the nearest-class Mahalanobis distance (higher is more familiar)."""
+    h = _to_np(features).astype(np.float64)
+    n = len(h)
+    num_classes = len(means)
+    out = np.empty(n, dtype=np.float64)
+    for start in range(0, n, chunk_size):
+        hc = h[start : start + chunk_size]
+        min_d2 = np.full(len(hc), np.inf, dtype=np.float64)
+        for c in range(num_classes):
+            d = hc - means[c]
+            d2 = np.sum((d @ precision) * d, axis=1)
+            min_d2 = np.minimum(min_d2, d2)
+        out[start : start + chunk_size] = -np.sqrt(np.maximum(min_d2, 0.0))
+    return out
