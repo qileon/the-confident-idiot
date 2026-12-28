@@ -67,3 +67,78 @@ def make_net(
     if device is not None:
         net = net.to(device)
     return net
+
+
+def train_net(
+    model: nn.Module,
+    x_train: torch.Tensor,
+    y_train: torch.Tensor,
+    steps: int = DEFAULT_STEPS,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+    lr: float = DEFAULT_LR,
+    seed: int = 0,
+) -> nn.Module:
+    """Train model with Adam for a fixed number of steps using uint8 GPU data."""
+    device = x_train.device
+    model.to(device)
+    model.train()
+    opt = torch.optim.Adam(model.parameters(), lr=lr)
+
+    n = int(x_train.shape[0])
+    eff_batch = min(batch_size, n)
+    gen = torch.Generator(device="cpu")
+    gen.manual_seed(seed + 1000)
+
+    perm = torch.randperm(n, generator=gen).to(device)
+    pos = 0
+
+    for _ in range(steps):
+        if pos + eff_batch > n:
+            perm = torch.randperm(n, generator=gen).to(device)
+            pos = 0
+        idx = perm[pos : pos + eff_batch]
+        pos += eff_batch
+
+        xb = x_train[idx].float().div_(255.0)
+        yb = y_train[idx]
+        opt.zero_grad(set_to_none=True)
+        loss = F.cross_entropy(model(xb), yb)
+        loss.backward()
+        opt.step()
+
+    model.eval()
+    return model
+
+
+@torch.no_grad()
+def predict_logits(
+    model: nn.Module,
+    x_u8: torch.Tensor,
+    batch_size: int = 512,
+) -> torch.Tensor:
+    model.eval()
+    n = int(x_u8.shape[0])
+    outs = []
+    for i in range(0, n, batch_size):
+        xb = x_u8[i : i + batch_size].float().div_(255.0)
+        outs.append(model(xb).cpu())
+    return torch.cat(outs, dim=0)
+
+
+@torch.no_grad()
+def predict_logits_and_features(
+    model: nn.Module,
+    x_u8: torch.Tensor,
+    batch_size: int = 512,
+) -> Tuple[torch.Tensor, torch.Tensor]:
+    model.eval()
+    n = int(x_u8.shape[0])
+    logits_list = []
+    feats_list = []
+    head = model.fc2 if isinstance(model, CNN) else model.fc3
+    for i in range(0, n, batch_size):
+        xb = x_u8[i : i + batch_size].float().div_(255.0)
+        h = model.features(xb)
+        logits_list.append(head(h).cpu())
+        feats_list.append(h.cpu())
+    return torch.cat(logits_list, dim=0), torch.cat(feats_list, dim=0)
