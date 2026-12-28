@@ -1,0 +1,83 @@
+{
+  "net": "mlp",
+  "kind": "junk_letters",
+  "seed": 2,
+  "steps": 2000,
+  "threshold": 0.9926511976080284,
+  "mnist": {
+    "answered": 0.9557,
+    "accuracy": 0.9739,
+    "accuracy_answered": 0.9782358480694778
+  },
+  "other_digits": {
+    "answered": 0.0086,
+    "accuracy": 0.6402,
+    "accuracy_answered": 0.9302325581395349
+  },
+  "refused": {
+    "letters": 0.9978,
+    "clothes": 0.9758,
+    "scribbles": 0.476,
+    "uniform": 1.0,
+    "gaussian": 1.0,
+    "shuffled": 1.0,
+    "blank": 0.0,
+    "white": 1.0
+  },
+  "refused_per_letter": [
+    0.995260663507109,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.9948453608247423,
+    1.0,
+    0.9950980392156863,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.9947916666666666,
+    1.0,
+    0.9946808510638298,
+    0.9945945945945946,
+    1.0,
+    1.0,
+    0.9948453608247423,
+    0.9774011299435028
+  ],
+  "junk_wins": {
+    "mnist": 0.002199999988079071,
+    "other_digits": 0.9726999998092651,
+    "letters": 0.9864000082015991,
+    "letter_o": 0.9563106894493103
+  },
+  "mnist_blurred": {
+    "0.4": {
+      "answered": 0.9254,
+      "accuracy": 0.9749,
+      "accuracy_answered": 0.9796844607737195
+    },
+    "0.6": {
+      "answered": 0.7883,
+      "accuracy": 0.9734,
+      "accuracy_answered": 0.9805911455029811
+    },
+    "0.8": {
+      "answered": 0.6552,
+      "accuracy": 0.9723,
+      "accuracy_answered": 0.9804639804639804
+    },
+    "1.0": {
+      "answered": 0.5354,
+      "accuracy": 0.968,
+      "accuracy_answered": 0.9787075084049309
+    }
+  }
+}
