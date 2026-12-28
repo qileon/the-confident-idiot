@@ -357,3 +357,109 @@ body {
   color: var(--muted);
   font-size: 0.94rem;
 }
+
+@media (max-width: 899px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      "pad"
+      "cards"
+      "examples";
+    gap: 14px;
+  }
+
+  .pad-card {
+    max-width: 306px;
+    width: 100%;
+  }
+
+  .pad-wrap {
+    max-width: 280px;
+  }
+
+  .cards-col {
+    gap: 10px;
+  }
+
+  .answer-card {
+    padding: 12px 10px;
+  }
+
+  .card-title {
+    font-size: 0.8rem;
+  }
+
+  .answer-main {
+    font-size: 1.25rem;
+  }
+
+  .answer-main.answer-neutral {
+    font-size: 0.85rem;
+  }
+
+  .answer-sub {
+    font-size: 0.8rem;
+  }
+
+  .bar-row {
+    grid-template-columns: 12px minmax(0, 1fr) 30px;
+    gap: 5px;
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 599px) {
+  .page {
+    padding: 16px 12px 32px;
+  }
+
+  .header h1 {
+    font-size: 1.45rem;
+  }
+
+  .subtitle {
+    font-size: 0.9rem;
+  }
+
+  .pad-card {
+    margin: 0 auto;
+  }
+
+  .cards-col {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .answer-card {
+    padding: 12px;
+  }
+
+  .card-title {
+    min-height: 0;
+    font-size: 0.86rem;
+    margin-bottom: 8px;
+  }
+
+  .answer-readout {
+    min-height: 52px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+  }
+
+  .answer-main {
+    font-size: 1.35rem;
+  }
+
+  .bar-row {
+    grid-template-columns: 14px minmax(0, 1fr) 34px;
+    gap: 7px;
+    font-size: 0.78rem;
+  }
+}
+
+/* On phones the three answers matter more than the bars. */
+@media (max-width: 599px) {
+  .bars { display: none; }
+  .answer-readout { border-bottom: 0; }
+}
