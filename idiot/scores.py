@@ -115,3 +115,47 @@ def mahalanobis_score(
             min_d2 = np.minimum(min_d2, d2)
         out[start : start + chunk_size] = -np.sqrt(np.maximum(min_d2, 0.0))
     return out
+
+
+def junk_score(logits) -> np.ndarray:
+    probs = softmax_probs(logits)
+    return 1.0 - probs[:, 10]
+
+
+def threshold_from_val(val_scores, q: float = 0.05) -> float:
+    """5th percentile of validation scores so ~95% of real digits are answered."""
+    s = _to_np(val_scores).astype(np.float64).ravel()
+    return float(np.quantile(s, q))
+
+
+def auroc(pos_scores, neg_scores) -> float:
+    """Exact AUROC using midranks to handle ties."""
+    pos = _to_np(pos_scores).astype(np.float64).ravel()
+    neg = _to_np(neg_scores).astype(np.float64).ravel()
+    n_pos = len(pos)
+    n_neg = len(neg)
+    if n_pos == 0 or n_neg == 0:
+        return float("nan")
+    scores = np.concatenate([pos, neg])
+    labels = np.concatenate(
+        [np.ones(n_pos, dtype=bool), np.zeros(n_neg, dtype=bool)]
+    )
+    order = np.argsort(scores, kind="mergesort")
+    sorted_scores = scores[order]
+    sorted_labels = labels[order]
+
+    n = len(scores)
+    diff = np.empty(n + 1, dtype=bool)
+    diff[0] = True
+    diff[-1] = True
+    diff[1:-1] = sorted_scores[1:] != sorted_scores[:-1]
+    starts = np.flatnonzero(diff[:-1])
+    ends = np.flatnonzero(diff[1:]) + 1
+
+    ranks = np.empty(n, dtype=np.float64)
+    for s, e in zip(starts, ends):
+        ranks[s:e] = 0.5 * (s + 1 + e)
+
+    rank_sum = ranks[sorted_labels].sum()
+    u = rank_sum - n_pos * (n_pos + 1) / 2.0
+    return float(u / (n_pos * n_neg))
