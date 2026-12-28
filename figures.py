@@ -204,3 +204,168 @@ def load_example_images():
         "emnist_strip": emnist_strip,
         "letters_strip": letters_strip,
     }
+
+
+def make_headline(main_res, imgs, out_dir: Path):
+    ds = main_res.get(("cnn", "softmax"), [])
+    if not ds:
+        return
+    n_seeds = len(ds)
+
+    rows = []
+    m_real, _ = mean_std([d["mnist_test"]["mean_max_prob"] * 100.0 for d in ds])
+    rows.append(("mnist", STRANGE_LABELS["mnist"], m_real, GREY))
+
+    strange_rows = []
+    for k in STRANGE_MAIN:
+        m_val, _ = mean_std([d["strange"][k]["mean_max_prob"] * 100.0 for d in ds])
+        strange_rows.append((k, STRANGE_LABELS[k], m_val, BLUE))
+    strange_rows.sort(key=lambda r: r[2], reverse=True)
+    rows.extend(strange_rows)
+
+    min_strange = min(r[2] for r in strange_rows)
+    max_strange = max(r[2] for r in strange_rows)
+    if min_strange >= 50.0 and max_strange >= 75.0:
+        title = "The plain network stays confident on inputs that are not digits"
+    else:
+        title = "Mean highest probability of the plain network on digits and strange inputs"
+
+    fig, ax = plt.subplots(figsize=(9.0, 4.6), dpi=DPI)
+    y = np.arange(len(rows))
+    vals = [r[2] for r in rows]
+    colors = [r[3] for r in rows]
+
+    ax.barh(y, vals, height=0.60, color=colors, edgecolor="none", zorder=3)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 112)
+    ax.set_xticks([0, 20, 40, 60, 80, 100])
+    ax.set_xticklabels(["0%", "20%", "40%", "60%", "80%", "100%"])
+    ax.set_yticks(y)
+    ax.set_yticklabels([r[1] for r in rows], fontsize=10, color=TEXT)
+    ax.tick_params(axis="y", length=0, pad=34)
+    ax.tick_params(axis="x", length=3, color="#cccccc")
+    ax.xaxis.grid(True, color=GRID, linewidth=0.7, zorder=0)
+    ax.set_axisbelow(True)
+    clean_spines(ax)
+    ax.spines["left"].set_visible(False)
+    ax.set_xlabel("Mean highest probability", color=MUTED, fontsize=9.5, labelpad=6)
+
+    for yi, (key, _, val, _) in enumerate(rows):
+        ax.text(
+            val + 1.4,
+            yi,
+            f"{val:.1f}%",
+            va="center",
+            ha="left",
+            fontsize=9.5,
+            fontweight="bold",
+            color=TEXT,
+        )
+        img = imgs["headline"][key]
+        oi = OffsetImage(img, cmap="gray", norm=plt.Normalize(0, 255), zoom=0.78, interpolation="nearest")
+        ab = AnnotationBbox(
+            oi,
+            (0.0, yi),
+            xybox=(-16, 0),
+            xycoords=("axes fraction", "data"),
+            boxcoords="offset points",
+            frameon=True,
+            pad=0.05,
+            bboxprops=dict(edgecolor="#cccccc", linewidth=0.7, facecolor="#000000"),
+        )
+        ax.add_artist(ab)
+
+    fig.suptitle(title, x=0.03, y=0.96, ha="left", fontsize=12.5, fontweight="bold", color=TEXT)
+    fig.text(
+        0.03,
+        0.895,
+        "Average top softmax probability on real digits (grey) and strange test inputs (blue).",
+        ha="left",
+        fontsize=9.2,
+        color=MUTED,
+    )
+    fig.text(
+        0.03,
+        0.02,
+        f"Plain CNN, mean over {seed_phrase([n_seeds])} (10,000 MNIST test digits; 5,000 images per strange input).",
+        ha="left",
+        fontsize=8.2,
+        color=MUTED,
+    )
+    fig.subplots_adjust(left=0.24, right=0.96, top=0.83, bottom=0.17)
+    fig.savefig(out_dir / "headline.png", dpi=DPI)
+    plt.close(fig)
+
+
+def make_letters(main_res, imgs, out_dir: Path):
+    ds = main_res.get(("cnn", "softmax"), [])
+    if not ds:
+        return
+    n_seeds = len(ds)
+
+    counts = np.sum([np.asarray(d["strange"]["letters"]["letter_digit_counts"], dtype=np.float64) for d in ds], axis=0)
+    wconf = np.sum(
+        [
+            np.asarray(d["strange"]["letters"]["letter_digit_counts"], dtype=np.float64)
+            * np.asarray(d["strange"]["letters"]["letter_digit_mean_conf"], dtype=np.float64)
+            for d in ds
+        ],
+        axis=0,
+    )
+
+    best_digits = []
+    best_confs = []
+    for i in range(26):
+        j = int(np.argmax(counts[i]))
+        c = counts[i, j]
+        mc = (wconf[i, j] / c * 100.0) if c > 0 else 0.0
+        best_digits.append(j)
+        best_confs.append(mc)
+
+    min_conf = min(best_confs)
+    if min_conf >= 70.0:
+        title = "Every letter gets mapped to a digit with high confidence"
+    else:
+        title = "Most common digit answer and confidence for each letter"
+
+    nrows, ncols = 4, 7
+    fig, axes = plt.subplots(nrows, ncols, figsize=(9.0, 6.2), dpi=DPI)
+    axes_flat = axes.ravel()
+
+    for i in range(nrows * ncols):
+        ax = axes_flat[i]
+        if i >= 26:
+            ax.axis("off")
+            continue
+        letter = chr(ord("A") + i)
+        digit = best_digits[i]
+        conf = best_confs[i]
+        ax.imshow(imgs["per_letter"][i], cmap="gray", vmin=0, vmax=255, interpolation="nearest")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_edgecolor("#d0d0d0")
+            sp.set_linewidth(0.7)
+        ax.set_title(letter, fontsize=9.8, fontweight="bold", color=TEXT, pad=3)
+        ax.set_xlabel(f"as {digit} ({conf:.0f}%)", fontsize=8.4, color=MUTED, labelpad=3)
+
+    fig.suptitle(title, x=0.03, y=0.965, ha="left", fontsize=12.5, fontweight="bold", color=TEXT)
+    fig.text(
+        0.03,
+        0.915,
+        "Example test image for each letter, with the plain CNN's most common digit answer and mean sureness for that answer.",
+        ha="left",
+        fontsize=9.0,
+        color=MUTED,
+    )
+    fig.text(
+        0.03,
+        0.018,
+        f"Plain CNN (softmax), aggregated over {seed_phrase([n_seeds])} (5,000 EMNIST test letters).",
+        ha="left",
+        fontsize=8.2,
+        color=MUTED,
+    )
+    fig.subplots_adjust(left=0.04, right=0.96, top=0.85, bottom=0.09, wspace=0.26, hspace=0.58)
+    fig.savefig(out_dir / "letters.png", dpi=DPI)
+    plt.close(fig)
