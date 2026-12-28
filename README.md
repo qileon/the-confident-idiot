@@ -8,7 +8,7 @@ Then I tried to teach it to say "I don't know". The best fix looked perfect: it 
 
 ## Try it
 
-Open `docs/index.html` in a browser. Draw anything and compare three networks side by side. The networks run in the page.
+[Open the live demo](https://qileon.github.io/the-confident-idiot/), or open `docs/index.html` in a browser. Draw anything and compare three networks side by side. The networks run in the page.
 
 ## What it says about letters
 
