@@ -83,3 +83,154 @@ body {
   color: var(--muted);
   font-size: 0.96rem;
 }
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(260px, 304px) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "pad cards"
+    "examples cards";
+  gap: 14px 18px;
+  align-items: start;
+}
+
+.pad-card {
+  grid-area: pad;
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.pad-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: #000000;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+#draw-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.pad-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.btn {
+  appearance: none;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px 13px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: var(--muted);
+}
+
+.btn:focus-visible,
+.example-btn:focus-visible,
+.code-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.preview-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.preview-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+#preview-canvas {
+  display: block;
+  width: 48px;
+  height: 48px;
+  background: #000000;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.examples-block {
+  grid-area: examples;
+  min-width: 0;
+}
+
+.section-label {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.examples-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.example-btn {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 52px;
+  width: auto;
+  padding: 5px 6px;
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.72rem;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.example-btn:hover {
+  border-color: var(--muted);
+  color: var(--text);
+}
+
+.example-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.example-thumb {
+  display: block;
+  width: 32px;
+  height: 32px;
+  background: #000000;
+  border-radius: 2px;
+  image-rendering: pixelated;
+}
+
+.example-caption {
+  white-space: nowrap;
+}
