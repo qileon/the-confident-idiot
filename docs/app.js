@@ -335,4 +335,79 @@
     }
     scheduleUpdate();
   }
+
+  drawCanvas.addEventListener("pointerup", endStroke);
+  drawCanvas.addEventListener("pointercancel", endStroke);
+
+  clearBtn.addEventListener("click", function () {
+    isDrawing = false;
+    activePointerId = null;
+    hasInk = false;
+    setActiveExampleButton(null);
+    clearCanvasSurface();
+    clearPreview();
+    setNeutralState();
+  });
+
+  function selectExample(ex, pixels) {
+    isDrawing = false;
+    activePointerId = null;
+    hasInk = false;
+    setActiveExampleButton(ex.id);
+
+    // Display the example on the main pad and pass it unprocessed to the networks
+    drawPixelsTo28Canvas(out28Ctx, pixels);
+    drawCtx.fillStyle = "#000000";
+    drawCtx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
+    drawCtx.imageSmoothingEnabled = false;
+    drawCtx.drawImage(out28Canvas, 0, 0, drawCanvas.width, drawCanvas.height);
+    drawCtx.imageSmoothingEnabled = true;
+
+    runInference(pixels);
+  }
+
+  function shortCaption(ex) {
+    if (ex.category === "digit") return ex.label.replace("Digit ", "");
+    if (ex.category === "letter") return ex.label.replace("Letter ", "");
+    return ex.label;
+  }
+
+  function renderExamples() {
+    var list = examplesData.examples;
+    for (var i = 0; i < list.length; i++) {
+      (function (ex) {
+        var pixels = net.decodeBase64(ex.pixels);
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "example-btn";
+        btn.setAttribute("aria-label", "Example: " + ex.label);
+        btn.setAttribute("aria-pressed", "false");
+
+        var thumb = document.createElement("canvas");
+        thumb.className = "example-thumb";
+        thumb.width = 28;
+        thumb.height = 28;
+        thumb.setAttribute("aria-hidden", "true");
+        drawPixelsTo28Canvas(thumb.getContext("2d"), pixels);
+
+        var cap = document.createElement("span");
+        cap.className = "example-caption";
+        cap.textContent = shortCaption(ex);
+
+        btn.appendChild(thumb);
+        btn.appendChild(cap);
+        btn.addEventListener("click", function () {
+          selectExample(ex, pixels);
+        });
+
+        examplesRow.appendChild(btn);
+        exampleButtons[ex.id] = btn;
+      })(list[i]);
+    }
+  }
+
+  clearCanvasSurface();
+  clearPreview();
+  setNeutralState();
+  renderExamples();
 })();
