@@ -56,3 +56,20 @@ With a blur of 0.6 pixels, which is hard to see, the second network refuses 82% 
 All of the junk came from EMNIST and all of the digits from MNIST, so telling the collections apart was enough for a nearly perfect score. With digits from both collections in training, that trick does not work any more. The third network refuses fewer letters, and most of the real digits get an answer again. If I had only tested with MNIST digits, the second row would have been my best result.
 
 The second and third network in the demo were trained with all four kinds of junk. Over ten seeds, that version with both collections refuses 86% of the letters and 10% of the EMNIST digits. The demo shows one of the ten.
+
+## What is new here and what is not
+
+| Finding | Source |
+| --- | --- |
+| Digit networks are confident about noise and letters | Known. [Hendrycks and Gimpel 2017](https://arxiv.org/abs/1610.02136) report 91% on Gaussian noise. My noise has other settings and gives 60% |
+| Training with junk images helps | Known as outlier exposure, [Hendrycks et al. 2019](https://arxiv.org/abs/1812.04606). They train the network to be unsure about junk, I added an eleventh answer |
+| A detector should accept known things in a new style | Known problem, see [Yang et al. 2022](https://arxiv.org/abs/2204.05306) |
+| The table of which junk helps against what, the EMNIST digit test, the letter O, the blur test | My tests. I did not find them in the papers I read, but I did not do a full literature review |
+
+## Limits
+
+- Small networks and 28x28 images. The numbers will be different for large models.
+- The third network still refuses 1 in 4 EMNIST digits. The limit was set on MNIST digits only, and that is probably a part of the reason.
+- MNIST and EMNIST both come from the NIST handwriting collections, so some digits may be in both.
+- Half of the digits of the third network are EMNIST images, so it saw this style in training. I did not test a third collection.
+- The scribbles are drawn by my own code. Other scribbles may give other numbers.
