@@ -242,4 +242,97 @@
     }
     return pixels;
   }
+
+  function scheduleUpdate() {
+    if (pendingFrame !== null) return;
+    pendingFrame = window.requestAnimationFrame(function () {
+      pendingFrame = null;
+      var pixels = preprocessDrawing();
+      if (!pixels) {
+        clearPreview();
+        setNeutralState();
+        return;
+      }
+      runInference(pixels);
+    });
+  }
+
+  function setActiveExampleButton(id) {
+    activeExampleId = id;
+    var keys = Object.keys(exampleButtons);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      exampleButtons[k].setAttribute("aria-pressed", k === id ? "true" : "false");
+    }
+  }
+
+  function getCanvasCoords(ev) {
+    var rect = drawCanvas.getBoundingClientRect();
+    var scaleX = drawCanvas.width / rect.width;
+    var scaleY = drawCanvas.height / rect.height;
+    return {
+      x: (ev.clientX - rect.left) * scaleX,
+      y: (ev.clientY - rect.top) * scaleY,
+    };
+  }
+
+  function drawStroke(x0, y0, x1, y1) {
+    drawCtx.strokeStyle = "#ffffff";
+    drawCtx.fillStyle = "#ffffff";
+    drawCtx.lineWidth = 20;
+    drawCtx.lineCap = "round";
+    drawCtx.lineJoin = "round";
+
+    drawCtx.beginPath();
+    drawCtx.moveTo(x0, y0);
+    drawCtx.lineTo(x1, y1);
+    drawCtx.stroke();
+  }
+
+  function drawDot(x, y) {
+    drawCtx.fillStyle = "#ffffff";
+    drawCtx.beginPath();
+    drawCtx.arc(x, y, 10, 0, Math.PI * 2);
+    drawCtx.fill();
+  }
+
+  drawCanvas.addEventListener("pointerdown", function (ev) {
+    if (ev.button !== 0 && ev.pointerType === "mouse") return;
+    ev.preventDefault();
+    if (activeExampleId !== null) {
+      clearCanvasSurface();
+      setActiveExampleButton(null);
+    }
+    isDrawing = true;
+    activePointerId = ev.pointerId;
+    if (drawCanvas.setPointerCapture) {
+      drawCanvas.setPointerCapture(ev.pointerId);
+    }
+    var pt = getCanvasCoords(ev);
+    lastX = pt.x;
+    lastY = pt.y;
+    hasInk = true;
+    drawDot(pt.x, pt.y);
+    scheduleUpdate();
+  });
+
+  drawCanvas.addEventListener("pointermove", function (ev) {
+    if (!isDrawing || ev.pointerId !== activePointerId) return;
+    ev.preventDefault();
+    var pt = getCanvasCoords(ev);
+    drawStroke(lastX, lastY, pt.x, pt.y);
+    lastX = pt.x;
+    lastY = pt.y;
+    scheduleUpdate();
+  });
+
+  function endStroke(ev) {
+    if (!isDrawing || ev.pointerId !== activePointerId) return;
+    isDrawing = false;
+    activePointerId = null;
+    if (drawCanvas.releasePointerCapture && drawCanvas.hasPointerCapture && drawCanvas.hasPointerCapture(ev.pointerId)) {
+      drawCanvas.releasePointerCapture(ev.pointerId);
+    }
+    scheduleUpdate();
+  }
 })();
