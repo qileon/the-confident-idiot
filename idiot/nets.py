@@ -142,3 +142,32 @@ def predict_logits_and_features(
         logits_list.append(head(h).cpu())
         feats_list.append(h.cpu())
     return torch.cat(logits_list, dim=0), torch.cat(feats_list, dim=0)
+
+
+def save_weights_npz(model: nn.Module, path: Path) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    arrays = {k: v.detach().cpu().numpy() for k, v in model.state_dict().items()}
+    fd, tmp_name = tempfile.mkstemp(
+        dir=path.parent, prefix=path.name + ".", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "wb") as f:
+            np.savez(f, **arrays)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        if os.path.exists(tmp_name):
+            os.remove(tmp_name)
+        raise
+
+
+def load_weights_npz(model: nn.Module, path: Path, device: torch.device = None) -> nn.Module:
+    with np.load(path) as z:
+        state = {k: torch.from_numpy(z[k]) for k in z.files}
+    model.load_state_dict(state)
+    if device is not None:
+        model.to(device)
+    model.eval()
+    return model
