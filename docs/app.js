@@ -146,4 +146,100 @@
       updateBars(bars, res.probs, res.digit);
     }
   }
+
+  function runInference(pixels28x28) {
+    drawPixelsTo28Canvas(previewCtx, pixels28x28);
+
+    var plainRes = net.predict(plainModel, pixels28x28);
+    plainAnswerEl.textContent = "It's a " + plainRes.digit;
+    plainAnswerEl.classList.remove("answer-neutral");
+    plainSubEl.textContent = formatPct(plainRes.confidence) + " sure";
+    updateBars(plainBars, plainRes.probs, plainRes.digit);
+
+    renderRefusable(net.predict(junkModel, pixels28x28), junkAnswerEl, junkSubEl, junkBars);
+    renderRefusable(net.predict(fairModel, pixels28x28), fairAnswerEl, fairSubEl, fairBars);
+  }
+
+  function preprocessDrawing() {
+    var w = drawCanvas.width;
+    var h = drawCanvas.height;
+    var data = drawCtx.getImageData(0, 0, w, h).data;
+
+    var minX = w;
+    var minY = h;
+    var maxX = -1;
+    var maxY = -1;
+
+    for (var y = 0; y < h; y++) {
+      var rowOffset = y * w * 4;
+      for (var x = 0; x < w; x++) {
+        if (data[rowOffset + x * 4] > 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX < minX || maxY < minY) {
+      return null;
+    }
+
+    var bw = maxX - minX + 1;
+    var bh = maxY - minY + 1;
+
+    cropCanvas.width = bw;
+    cropCanvas.height = bh;
+    cropCtx.clearRect(0, 0, bw, bh);
+    cropCtx.drawImage(drawCanvas, minX, minY, bw, bh, 0, 0, bw, bh);
+
+    var scale = 20.0 / Math.max(bw, bh);
+    var sw = Math.max(1, Math.round(bw * scale));
+    var sh = Math.max(1, Math.round(bh * scale));
+
+    scaledCanvas.width = sw;
+    scaledCanvas.height = sh;
+    scaledCtx.fillStyle = "#000000";
+    scaledCtx.fillRect(0, 0, sw, sh);
+    scaledCtx.imageSmoothingEnabled = true;
+    scaledCtx.imageSmoothingQuality = "high";
+    scaledCtx.drawImage(cropCanvas, 0, 0, bw, bh, 0, 0, sw, sh);
+
+    var sData = scaledCtx.getImageData(0, 0, sw, sh).data;
+    var mass = 0;
+    var sumX = 0;
+    var sumY = 0;
+    for (var sy = 0; sy < sh; sy++) {
+      for (var sx = 0; sx < sw; sx++) {
+        var val = sData[(sy * sw + sx) * 4];
+        if (val > 0) {
+          mass += val;
+          sumX += sx * val;
+          sumY += sy * val;
+        }
+      }
+    }
+
+    var cx = mass > 0 ? sumX / mass : (sw - 1) / 2;
+    var cy = mass > 0 ? sumY / mass : (sh - 1) / 2;
+
+    var ox = Math.round(13.5 - cx);
+    var oy = Math.round(13.5 - cy);
+    if (ox < 0) ox = 0;
+    if (oy < 0) oy = 0;
+    if (ox + sw > 28) ox = 28 - sw;
+    if (oy + sh > 28) oy = 28 - sh;
+
+    out28Ctx.fillStyle = "#000000";
+    out28Ctx.fillRect(0, 0, 28, 28);
+    out28Ctx.drawImage(scaledCanvas, ox, oy);
+
+    var outData = out28Ctx.getImageData(0, 0, 28, 28).data;
+    var pixels = new Uint8Array(784);
+    for (var i = 0; i < 784; i++) {
+      pixels[i] = outData[i * 4];
+    }
+    return pixels;
+  }
 })();
