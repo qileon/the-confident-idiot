@@ -62,3 +62,12 @@ def fit_temperature(val_logits, val_labels) -> float:
 def temperature_score(logits, temperature: float) -> np.ndarray:
     z = _to_np(logits).astype(np.float64)
     return softmax_score(z / float(temperature))
+
+
+def ensemble_probs(logits_list: Sequence) -> np.ndarray:
+    probs = [softmax_probs(l) for l in logits_list]
+    return np.mean(probs, axis=0)
+
+
+def ensemble_score(logits_list: Sequence) -> np.ndarray:
+    return np.max(ensemble_probs(logits_list), axis=-1)
