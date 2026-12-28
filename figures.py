@@ -734,3 +734,153 @@ def make_blur(style_res, out_dir: Path):
              "The pictures show the same digit with each blur.", fontsize=8.5, color=MUTED)
     fig.savefig(out_dir / "blur.png", dpi=DPI)
     plt.close(fig)
+
+
+def fmt_pm(vals, pct=True):
+    m, sd = mean_std(vals)
+    if np.isnan(m):
+        return "-"
+    if pct:
+        m *= 100.0
+        sd *= 100.0
+    if len(vals) <= 1:
+        return f"{m:.1f}"
+    return f"{m:.1f} +/- {sd:.1f}"
+
+
+def write_results_md(main_res, style_res, out_path: Path):
+    lines = []
+    lines.append("# Experiment results")
+    lines.append("")
+    lines.append("All percentages are mean +/- standard deviation over available seeds. Thresholds are set on MNIST validation digits so about 95% of real digits are answered.")
+    lines.append("")
+
+    # Table 1: Main experiments
+    lines.append("## Main methods and junk training (`results/`)")
+    lines.append("")
+    cols = ["Net", "Method", "Seeds", "MNIST acc (%)", "MNIST ans (%)"] + [f"{STRANGE_LABELS[k]} ref (%)" for k in STRANGE_ALL]
+    lines.append("| " + " | ".join(cols) + " |")
+    lines.append("| " + " | ".join(["---"] * len(cols)) + " |")
+
+    for net in ("cnn", "mlp"):
+        for method in ALL_METHODS:
+            ds = main_res.get((net, method), [])
+            if not ds:
+                continue
+            row = [
+                net,
+                method,
+                str(len(ds)),
+                fmt_pm([d["mnist_test"]["accuracy"] for d in ds]),
+                fmt_pm([d["mnist_test"]["share_answered"] for d in ds]),
+            ]
+            for k in STRANGE_ALL:
+                row.append(fmt_pm([d["strange"][k]["refused_share"] for d in ds]))
+            lines.append("| " + " | ".join(row) + " |")
+
+    # Table 2: Plain network sureness
+    lines.append("")
+    lines.append("## Plain network sureness (`softmax`, mean highest probability %)")
+    lines.append("")
+    cols2 = ["Net", "Seeds", "Real digits (%)"] + [f"{STRANGE_LABELS[k]} (%)" for k in STRANGE_ALL]
+    lines.append("| " + " | ".join(cols2) + " |")
+    lines.append("| " + " | ".join(["---"] * len(cols2)) + " |")
+    for net in ("cnn", "mlp"):
+        ds = main_res.get((net, "softmax"), [])
+        if not ds:
+            continue
+        row = [net, str(len(ds)), fmt_pm([d["mnist_test"]["mean_max_prob"] for d in ds])]
+        for k in STRANGE_ALL:
+            row.append(fmt_pm([d["strange"][k]["mean_max_prob"] for d in ds]))
+        lines.append("| " + " | ".join(row) + " |")
+
+    # Table 3: Style / shortcut experiments
+    lines.append("")
+    lines.append("## Style shortcut check (`results/style/`)")
+    lines.append("")
+    cols3 = [
+        "Net",
+        "Condition",
+        "Seeds",
+        "MNIST acc (%)",
+        "MNIST ans (%)",
+        "EMNIST digits acc (%)",
+        "EMNIST digits ref (%)",
+        "Accepted EMNIST digits acc (%)",
+        "Letters ref (%)",
+        "Clothes ref (%)",
+        "Scribbles ref (%)",
+        "Uniform ref (%)",
+        "Gaussian ref (%)",
+        "Shuffled ref (%)",
+    ]
+    lines.append("| " + " | ".join(cols3) + " |")
+    lines.append("| " + " | ".join(["---"] * len(cols3)) + " |")
+    for net in ("cnn", "mlp"):
+        for kind in STYLE_KINDS:
+            ds = style_res.get((net, kind), [])
+            if not ds:
+                continue
+            row = [
+                net,
+                kind,
+                str(len(ds)),
+                fmt_pm([d["mnist"]["accuracy"] for d in ds]),
+                fmt_pm([d["mnist"]["answered"] for d in ds]),
+                fmt_pm([d["other_digits"]["accuracy"] for d in ds]),
+                fmt_pm([1.0 - d["other_digits"]["answered"] for d in ds]),
+                fmt_pm([d["other_digits"]["accuracy_answered"] for d in ds]),
+                fmt_pm([d["refused"]["letters"] for d in ds]),
+                fmt_pm([d["refused"]["clothes"] for d in ds]),
+                fmt_pm([d["refused"]["scribbles"] for d in ds]),
+                fmt_pm([d["refused"]["uniform"] for d in ds]),
+                fmt_pm([d["refused"]["gaussian"] for d in ds]),
+                fmt_pm([d["refused"]["shuffled"] for d in ds]),
+            ]
+            lines.append("| " + " | ".join(row) + " |")
+
+    lines.append("")
+    lines.append("")
+    lines.append("## Without a threshold, and with softer digits (`results/style/`)")
+    lines.append("")
+    lines.append("Share of images where \"none of these\" is the most likely answer, and share of MNIST test digits refused after a small blur.")
+    lines.append("")
+    lines.append("| Net | Kind | Junk wins: MNIST | EMNIST digits | Letters | Letter O | Refused, blur 0.4 | 0.6 | 0.8 | 1.0 |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    for net in ("cnn", "mlp"):
+        for kind in STYLE_KINDS:
+            ds = style_res.get((net, kind), [])
+            if not ds or "junk_wins" not in ds[0]:
+                continue
+            wins = [("-" if ds[0]["junk_wins"][k] is None else fmt_pm([d["junk_wins"][k] for d in ds]))
+                    for k in ("mnist", "other_digits", "letters", "letter_o")]
+            soft = [fmt_pm([1 - d["mnist_blurred"][b]["answered"] for d in ds])
+                    for b in ("0.4", "0.6", "0.8", "1.0")]
+            lines.append(f"| {net} | {kind} | " + " | ".join(wins + soft) + " |")
+    lines.append("")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def main():
+    setup_style()
+    root = Path(__file__).resolve().parent
+    main_res = load_json_folder(root / "results", "method")
+    style_res = load_json_folder(root / "results" / "style", "kind")
+
+    fig_dir = root / "figures"
+    fig_dir.mkdir(parents=True, exist_ok=True)
+    imgs = load_example_images()
+
+    make_headline(main_res, imgs, fig_dir)
+    make_letters(main_res, imgs, fig_dir)
+    make_junk_matrix(main_res, fig_dir)
+    make_methods(main_res, fig_dir)
+    make_shortcut(style_res, imgs, fig_dir)
+    make_blur(style_res, fig_dir)
+    write_results_md(main_res, style_res, root / "docs" / "results.md")
+    print("Wrote figures and docs/results.md")
+
+
+if __name__ == "__main__":
+    main()
