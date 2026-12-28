@@ -549,3 +549,188 @@ def make_methods(main_res, out_dir: Path):
     fig.subplots_adjust(left=0.12, right=0.97, top=0.82, bottom=0.13, wspace=0.16, hspace=0.36)
     fig.savefig(out_dir / "methods.png", dpi=DPI)
     plt.close(fig)
+
+
+def make_shortcut(style_res, imgs, out_dir: Path):
+    conds = (
+        ("plain", "Digits only"),
+        ("junk_letters", "Digits + letters\nas junk"),
+        ("fair_letters", "Same, with digits\nfrom both collections"),
+    )
+    present = [(k, lbl, style_res.get(("cnn", k), [])) for k, lbl, in conds]
+    present = [p for p in present if p[2]]
+    if not present:
+        return
+
+    letters_ref = []
+    other_ref = []
+    seed_counts = []
+    by_kind = {}
+    for k, _, ds in present:
+        lm, lsd = mean_std([d["refused"]["letters"] * 100.0 for d in ds])
+        om, osd = mean_std([(1.0 - d["other_digits"]["answered"]) * 100.0 for d in ds])
+        letters_ref.append((lm, lsd))
+        other_ref.append((om, osd))
+        seed_counts.append(len(ds))
+        by_kind[k] = (lm, om)
+
+    # Dynamic title supported by data
+    if (
+        "junk_letters" in by_kind
+        and "fair_letters" in by_kind
+        and by_kind["junk_letters"][1] >= 80.0
+        and by_kind["fair_letters"][1] <= 40.0
+        and by_kind["fair_letters"][0] >= 85.0
+    ):
+        title = "The junk-letter network learned the dataset style, not letter shapes"
+    else:
+        title = "Letters refused versus real EMNIST digits wrongly refused"
+
+    fig = plt.figure(figsize=(9.2, 4.9), dpi=DPI)
+    gs = fig.add_gridspec(1, 2, width_ratios=[1.35, 1.0], wspace=0.14)
+    ax = fig.add_subplot(gs[0, 0])
+
+    x = np.arange(len(present))
+    w = 0.35
+    l_means = [v[0] for v in letters_ref]
+    l_sds = [v[1] for v in letters_ref]
+    o_means = [v[0] for v in other_ref]
+    o_sds = [v[1] for v in other_ref]
+
+    b1 = ax.bar(x - w / 2, l_means, width=w, color=BLUE, label="Letters refused", zorder=3)
+    b2 = ax.bar(x + w / 2, o_means, width=w, color=ORANGE, label="EMNIST digits wrongly refused", zorder=3)
+    ax.errorbar(x - w / 2, l_means, yerr=l_sds, fmt="none", ecolor="#194a85", elinewidth=1.0, capsize=2.5, zorder=4)
+    ax.errorbar(x + w / 2, o_means, yerr=o_sds, fmt="none", ecolor="#9c3f11", elinewidth=1.0, capsize=2.5, zorder=4)
+
+    for bars, sds in ((b1, l_sds), (b2, o_sds)):
+        for bar, sd in zip(bars, sds):
+            h = bar.get_height()
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                h + sd + 2.0,
+                f"{h:.1f}%",
+                ha="center",
+                va="bottom",
+                fontsize=8.6,
+                fontweight="bold",
+                color=TEXT,
+            )
+
+    ax.set_ylim(0, 114)
+    ax.set_yticks([0, 20, 40, 60, 80, 100])
+    ax.set_yticklabels(["0%", "20%", "40%", "60%", "80%", "100%"])
+    ax.set_xticks(x)
+    ax.set_xticklabels([p[1] for p in present], fontsize=8.8, color=TEXT)
+    ax.tick_params(axis="x", length=0, pad=6)
+    ax.tick_params(axis="y", length=3, color="#cccccc")
+    ax.yaxis.grid(True, color=GRID, linewidth=0.7, zorder=0)
+    ax.set_axisbelow(True)
+    clean_spines(ax)
+    ax.set_ylabel("Share refused", color=MUTED, fontsize=9.5, labelpad=6)
+    ax.legend(
+        frameon=False,
+        loc="lower left",
+        bbox_to_anchor=(0.0, 1.02),
+        ncol=2,
+        columnspacing=1.2,
+        fontsize=8.4,
+        handlelength=1.1,
+    )
+
+    # Right side: 3 rows x 5 columns strip of MNIST digits, EMNIST digits, EMNIST letters
+    sub_gs = gs[0, 1].subgridspec(3, 5, hspace=0.45, wspace=0.08)
+    strip_rows = [
+        ("MNIST digits", imgs["mnist_strip"]),
+        ("EMNIST digits (other collection)", imgs["emnist_strip"]),
+        ("EMNIST letters", imgs["letters_strip"]),
+    ]
+    for r, (row_title, row_imgs) in enumerate(strip_rows):
+        for c, im_arr in enumerate(row_imgs):
+            sax = fig.add_subplot(sub_gs[r, c])
+            sax.imshow(im_arr, cmap="gray", vmin=0, vmax=255, interpolation="nearest")
+            sax.set_xticks([])
+            sax.set_yticks([])
+            for sp in sax.spines.values():
+                sp.set_edgecolor("#cccccc")
+                sp.set_linewidth(0.7)
+            if c == 0:
+                sax.set_title(row_title, loc="left", fontsize=8.8, fontweight="bold", color=TEXT, pad=4)
+
+    seed_parts = [f"{k} ({len(ds)})" for k, _, ds in present]
+    fig.suptitle(title, x=0.03, y=0.96, ha="left", fontsize=12.5, fontweight="bold", color=TEXT)
+    fig.text(
+        0.03,
+        0.895,
+        "Left: refusal on EMNIST letters vs real EMNIST digits. Right: sample images showing the difference in drawing style.",
+        ha="left",
+        fontsize=8.9,
+        color=MUTED,
+    )
+    fig.text(
+        0.03,
+        0.02,
+        f"CNN style check, mean and 1 SD over seeds: {', '.join(seed_parts)}.",
+        ha="left",
+        fontsize=8.2,
+        color=MUTED,
+    )
+    fig.subplots_adjust(left=0.08, right=0.97, top=0.77, bottom=0.18)
+    fig.savefig(out_dir / "shortcut.png", dpi=DPI)
+    plt.close(fig)
+
+
+def soften(image, sigma):
+    """The same blur as in style_check.py."""
+    if sigma == 0:
+        return image
+    r = np.arange(-3, 4)
+    k = np.exp(-(r ** 2) / (2 * sigma ** 2))
+    k /= k.sum()
+    x = np.apply_along_axis(np.convolve, 1, image.astype(float), k, mode="same")
+    return np.apply_along_axis(np.convolve, 0, x, k, mode="same")
+
+
+def make_blur(style_res, out_dir: Path):
+    conds = (("junk_letters", "Digits + letters as junk", ORANGE),
+             ("fair_letters", "Same, with digits from both collections", BLUE),
+             ("plain", "Digits only", GREY))
+    runs = {k: style_res.get(("cnn", k), []) for k, _, _ in conds}
+    if not all(runs.values()) or "mnist_blurred" not in runs["plain"][0]:
+        return
+    sigmas = sorted(runs["plain"][0]["mnist_blurred"], key=float)
+    xs = [0.0] + [float(b) for b in sigmas]
+    fig, ax = plt.subplots(figsize=(9, 5.4), dpi=DPI)
+    fig.subplots_adjust(left=0.09, right=0.66, top=0.84, bottom=0.34)
+    for kind, label, color in conds:
+        ys = np.array([[1 - r["mnist"]["answered"]] + [1 - r["mnist_blurred"][b]["answered"]
+                       for b in sigmas] for r in runs[kind]]) * 100
+        mean = ys.mean(0)
+        ax.fill_between(xs, ys.min(0), ys.max(0), color=color, alpha=0.15, linewidth=0)
+        ax.plot(xs, mean, color=color, linewidth=2, marker="o", markersize=5)
+        ax.annotate(f"{label}\n{mean[-1]:.0f}%", (xs[-1], mean[-1]), xytext=(10, 0),
+                    textcoords="offset points", va="center", fontsize=9, color=TEXT)
+    clean_spines(ax)
+    ax.grid(axis="y", color=GRID, linewidth=0.6)
+    ax.set_ylim(0, 104)
+    ax.set_xlim(-0.05, 1.05)
+    ax.set_xticks(xs)
+    ax.set_xticklabels(["none"] + [f"{x:g}" for x in xs[1:]], color=MUTED)
+    ax.set_yticks([0, 25, 50, 75, 100])
+    ax.set_yticklabels(["0%", "25%", "50%", "75%", "100%"], color=MUTED)
+    ax.set_ylabel("MNIST digits refused", color=MUTED)
+    with np.load(data_dir() / "mnist.npz") as z:
+        digit = z["x_test"][0]
+    for x in xs:
+        px, _ = ax.transData.transform((x, 0))
+        fx = fig.transFigure.inverted().transform((px, 0))[0]
+        a = fig.add_axes([fx - 0.05, 0.10, 0.10, 0.165])
+        a.imshow(soften(digit, x), cmap="gray", vmin=0, vmax=255)
+        a.axis("off")
+    fig.text(0.03, 0.95, "What happens when known digits get a little softer",
+             fontsize=13, fontweight="bold", color=TEXT)
+    fig.text(0.03, 0.905, "Share of MNIST test digits refused after a small blur (size in pixels).",
+             fontsize=9.5, color=MUTED)
+    fig.text(0.03, 0.03, f"CNN, mean over {len(runs['plain'])} seeds, shaded: lowest to highest. "
+             "The pictures show the same digit with each blur.", fontsize=8.5, color=MUTED)
+    fig.savefig(out_dir / "blur.png", dpi=DPI)
+    plt.close(fig)
