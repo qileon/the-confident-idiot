@@ -369,3 +369,183 @@ def make_letters(main_res, imgs, out_dir: Path):
     fig.subplots_adjust(left=0.04, right=0.96, top=0.85, bottom=0.09, wspace=0.26, hspace=0.58)
     fig.savefig(out_dir / "letters.png", dpi=DPI)
     plt.close(fig)
+
+
+def make_junk_matrix(main_res, out_dir: Path):
+    row_defs = []
+    seed_counts = []
+    for method, label in JUNK_ROWS:
+        ds = main_res.get(("cnn", method), [])
+        if ds:
+            row_defs.append((method, label, ds))
+            seed_counts.append(len(ds))
+    if not row_defs:
+        return
+
+    mat = np.zeros((len(row_defs), len(JUNK_COLS)), dtype=np.float64)
+    for r, (_, _, ds) in enumerate(row_defs):
+        for c, col in enumerate(JUNK_COLS):
+            m_val, _ = mean_std([d["strange"][col]["refused_share"] * 100.0 for d in ds])
+            mat[r, c] = m_val
+
+    # Check if single-junk rows beat nothing on their own kind while missing at least some others
+    by_method = {m: mat[i] for i, (m, _, _) in enumerate(row_defs)}
+    single_diag = []
+    single_off = []
+    for idx_k, k in enumerate(("uniform", "scribbles", "clothes", "letters")):
+        mname = f"junk_{k}"
+        if mname in by_method:
+            single_diag.append(by_method[mname][idx_k])
+            for j in range(4):
+                if j != idx_k:
+                    single_off.append(by_method[mname][j])
+    all_min = float(by_method["junk_all"].min()) if "junk_all" in by_method else 0.0
+    if single_diag and min(single_diag) >= 95.0 and min(single_off) <= 50.0 and all_min >= 95.0:
+        title = "Training with one kind of junk misses other strange inputs"
+    else:
+        title = "Share of strange inputs refused by each junk-trained network"
+
+    cmap = LinearSegmentedColormap.from_list("idiot_blue", ["#f3f8fe", "#0f4a96"])
+    fig, ax = plt.subplots(figsize=(9.0, 4.6), dpi=DPI)
+    im = ax.imshow(mat, cmap=cmap, vmin=0.0, vmax=100.0, aspect="auto")
+
+    ax.set_xticks(np.arange(len(JUNK_COLS)))
+    ax.set_xticklabels([STRANGE_LABELS[c] for c in JUNK_COLS], fontsize=9.0, color=TEXT, rotation=20, ha="right")
+    ax.set_yticks(np.arange(len(row_defs)))
+    ax.set_yticklabels([label for _, label, _ in row_defs], fontsize=9.5, color=TEXT)
+    ax.tick_params(length=0, pad=6)
+
+    # Subtle cell gridlines
+    ax.set_xticks(np.arange(-0.5, len(JUNK_COLS), 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(row_defs), 1), minor=True)
+    ax.grid(which="minor", color="#ffffff", linestyle="-", linewidth=1.2)
+    ax.tick_params(which="minor", bottom=False, left=False)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+
+    for r in range(mat.shape[0]):
+        for c in range(mat.shape[1]):
+            v = mat[r, c]
+            txt_color = "#ffffff" if v >= 55.0 else TEXT
+            label_str = f"{v:.0f}%" if (v >= 99.95 or v < 0.05) else f"{v:.1f}%"
+            ax.text(c, r, label_str, ha="center", va="center", fontsize=8.8, fontweight="bold", color=txt_color)
+
+    ax.set_ylabel("Shown as junk during training", color=MUTED, fontsize=9.5, labelpad=8)
+    ax.set_xlabel("Strange input at test time", color=MUTED, fontsize=9.5, labelpad=6)
+
+    cbar = fig.colorbar(im, ax=ax, fraction=0.025, pad=0.02)
+    cbar.outline.set_visible(False)
+    cbar.set_ticks([0, 25, 50, 75, 100])
+    cbar.set_ticklabels(["0%", "25%", "50%", "75%", "100%"])
+    cbar.ax.tick_params(labelsize=8.5, colors=MUTED, length=0)
+
+    fig.suptitle(title, x=0.03, y=0.96, ha="left", fontsize=12.5, fontweight="bold", color=TEXT)
+    fig.text(
+        0.03,
+        0.895,
+        "Percent refused at the 95%-answered MNIST validation threshold. 'Nothing' is the plain softmax network.",
+        ha="left",
+        fontsize=9.0,
+        color=MUTED,
+    )
+    fig.text(
+        0.03,
+        0.02,
+        f"CNN, mean over {seed_phrase(seed_counts)} per row (5,000 images per strange set; 1 image each for blank and white).",
+        ha="left",
+        fontsize=8.2,
+        color=MUTED,
+    )
+    fig.subplots_adjust(left=0.14, right=0.91, top=0.83, bottom=0.22)
+    fig.savefig(out_dir / "junk_matrix.png", dpi=DPI)
+    plt.close(fig)
+
+
+def make_methods(main_res, out_dir: Path):
+    avail_methods = [m for m in METHODS_NO_JUNK if main_res.get(("cnn", m))]
+    if not avail_methods:
+        return
+
+    # Compute refused shares (mean and std) for each method and each of the 6 main strange inputs
+    stats = {}
+    seed_info = []
+    for m in avail_methods:
+        ds = main_res[("cnn", m)]
+        seed_info.append(f"{METHOD_LABELS[m].lower()} {len(ds)}")
+        stats[m] = {}
+        for k in STRANGE_MAIN:
+            stats[m][k] = mean_std([d["strange"][k]["refused_share"] * 100.0 for d in ds])
+
+    max_letters = max(stats[m]["letters"][0] for m in avail_methods)
+    if max_letters < 75.0:
+        title = "Without junk examples, no scoring method reliably refuses letters"
+    else:
+        title = "Share of strange inputs refused by each scoring method"
+
+    # Order panels by average refusal ascending (hardest first)
+    panel_order = sorted(
+        STRANGE_MAIN,
+        key=lambda k: np.mean([stats[m][k][0] for m in avail_methods]),
+    )
+
+    fig, axes = plt.subplots(2, 3, figsize=(9.0, 5.2), dpi=DPI, sharex=True, sharey=True)
+    axes_flat = axes.ravel()
+    y = np.arange(len(avail_methods))
+
+    for idx, k in enumerate(panel_order):
+        ax = axes_flat[idx]
+        means = np.array([stats[m][k][0] for m in avail_methods], dtype=np.float64)
+        sds = np.array([stats[m][k][1] for m in avail_methods], dtype=np.float64)
+        err_lo = np.minimum(sds, means)
+        err_hi = np.minimum(sds, 100.0 - means)
+
+        ax.hlines(y, 0, means, color="#cfe2f7", linewidth=2.4, zorder=2)
+        ax.errorbar(
+            means,
+            y,
+            xerr=[err_lo, err_hi],
+            fmt="o",
+            color=BLUE,
+            ecolor="#7aaee8",
+            elinewidth=1.1,
+            capsize=2,
+            markersize=5.2,
+            zorder=4,
+        )
+        for yi, val in enumerate(means):
+            ax.text(105.0, yi, f"{val:.0f}%", ha="left", va="center", fontsize=8.2, color=TEXT)
+
+        ax.set_title(STRANGE_LABELS[k], loc="left", fontsize=10.0, fontweight="bold", color=TEXT, pad=6)
+        ax.set_xlim(0, 128)
+        ax.set_xticks([0, 25, 50, 75, 100])
+        ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"], fontsize=8.1)
+        ax.set_yticks(y)
+        ax.set_yticklabels([METHOD_LABELS[m] for m in avail_methods], fontsize=8.8)
+        ax.xaxis.grid(True, color=GRID, linewidth=0.6, zorder=0)
+        ax.set_axisbelow(True)
+        clean_spines(ax)
+        ax.tick_params(axis="y", length=0, pad=5)
+        ax.tick_params(axis="x", length=3, color="#cccccc")
+
+    axes_flat[0].invert_yaxis()
+
+    fig.suptitle(title, x=0.03, y=0.96, ha="left", fontsize=12.5, fontweight="bold", color=TEXT)
+    fig.text(
+        0.03,
+        0.90,
+        "Share refused at the 95%-answered MNIST validation threshold (dots show mean, bars show 1 SD).",
+        ha="left",
+        fontsize=9.0,
+        color=MUTED,
+    )
+    fig.text(
+        0.03,
+        0.02,
+        "CNN, seeds per method: " + ", ".join(seed_info) + " (ensemble combines 5 seeds each).",
+        ha="left",
+        fontsize=8.2,
+        color=MUTED,
+    )
+    fig.subplots_adjust(left=0.12, right=0.97, top=0.82, bottom=0.13, wspace=0.16, hspace=0.36)
+    fig.savefig(out_dir / "methods.png", dpi=DPI)
+    plt.close(fig)
