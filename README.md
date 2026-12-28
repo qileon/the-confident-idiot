@@ -30,3 +30,29 @@ The other fix is to add an eleventh answer, "none of these", and train it with j
 
 - Clothes are good junk. A network that has only seen clothes as junk also refuses all the noise and 80% of the letters.
 - Scribbles are bad junk. That network refuses scribbles, but it answers every single image of uniform noise. A plain network refuses 81% of them.
+
+## The fix that learned the wrong thing
+
+With letters as junk, the network refused almost every letter, and every single O. A handwritten O looks just like a 0, so that was suspicious. My digits come from MNIST and my letters from EMNIST, and the two were scanned and resized in different ways. So I showed it digits from EMNIST.
+
+![Letters refused and real digits wrongly refused](figures/shortcut.png)
+
+| Network | Letters refused | Letter O refused | EMNIST digits wrongly refused | Accepted EMNIST digits read correctly |
+| --- | --- | --- | --- | --- |
+| Digits only | 48% | 3% | 18% | 96.9% |
+| Digits + letters as junk | 99.97% | 100% | 99.7% | (only 0.3% accepted) |
+| Same, but half of the digits come from EMNIST | 95% | 68% | 24% | 99.7% |
+
+All numbers are means of ten networks. Each one saw the same 5,000 letters and 10,000 EMNIST digits. For the 99.97%, the single networks refused between 4,997 and 5,000 letters.
+
+The limit for refusing is strict, so I also checked without it. "None of these" is the most likely answer for 94% of the EMNIST digits in the second network, and for 2% in the third.
+
+One difference between the collections is that EMNIST images are softer. To test if that matters, I took the MNIST test digits, which the network knows well, and blurred them a little:
+
+![Known digits refused after a small blur](figures/blur.png)
+
+With a blur of 0.6 pixels, which is hard to see, the second network refuses 82% of the digits it could read before. The network that never saw junk refuses 6%. So this network depends a lot on how sharp the image is. Softness is probably not the only difference it can use: in the second network type I tried (a plain MLP) the blur effect is weaker, 21%, but it refuses the EMNIST digits just as often (99.2%). I did not test the other differences between the collections.
+
+All of the junk came from EMNIST and all of the digits from MNIST, so telling the collections apart was enough for a nearly perfect score. With digits from both collections in training, that trick does not work any more. The third network refuses fewer letters, and most of the real digits get an answer again. If I had only tested with MNIST digits, the second row would have been my best result.
+
+The second and third network in the demo were trained with all four kinds of junk. Over ten seeds, that version with both collections refuses 86% of the letters and 10% of the EMNIST digits. The demo shows one of the ten.
