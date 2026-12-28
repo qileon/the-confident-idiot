@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The confident idiot</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div class="header-top">
+        <h1>The confident idiot</h1>
+        <a
+          class="code-link"
+          href="https://github.com/qileon/the-confident-idiot"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Code</a>
+      </div>
+      <p class="subtitle">The first network has only ever seen the digits 0 to 9. Draw anything else.</p>
+    </header>
+
+    <section class="workspace" aria-label="Interactive classifier demo">
+      <div class="pad-card">
+        <div class="pad-wrap">
+          <canvas
+            id="draw-canvas"
+            width="280"
+            height="280"
+            aria-label="Drawing pad. Draw a digit or anything else."
+          ></canvas>
+        </div>
+        <div class="pad-controls">
+          <button type="button" id="clear-btn" class="btn">Clear</button>
+          <div class="preview-box">
+            <span class="preview-label" id="preview-label">What the network sees</span>
+            <canvas
+              id="preview-canvas"
+              width="28"
+              height="28"
+              aria-labelledby="preview-label"
+            ></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="cards-col">
+        <article class="answer-card" aria-labelledby="card-plain-title">
+          <h2 id="card-plain-title" class="card-title">Knows only digits</h2>
+          <div id="plain-live" class="answer-readout" aria-live="polite" aria-atomic="true">
+            <div id="plain-answer" class="answer-main answer-neutral">Draw or pick an example</div>
+            <div id="plain-sub" class="answer-sub">&nbsp;</div>
+          </div>
+          <div id="plain-bars" class="bars" aria-label="Digit probabilities for plain network"></div>
+        </article>
+
+        <article class="answer-card" aria-labelledby="card-junk-title">
+          <h2 id="card-junk-title" class="card-title">Digits + junk</h2>
+          <div id="junk-live" class="answer-readout" aria-live="polite" aria-atomic="true">
+            <div id="junk-answer" class="answer-main answer-neutral">Draw or pick an example</div>
+            <div id="junk-sub" class="answer-sub">&nbsp;</div>
+          </div>
+          <div id="junk-bars" class="bars" aria-label="Digit probabilities for digits plus junk network"></div>
+        </article>
+
+        <article class="answer-card" aria-labelledby="card-fair-title">
+          <h2 id="card-fair-title" class="card-title">Digits from two collections + junk</h2>
+          <div id="fair-live" class="answer-readout" aria-live="polite" aria-atomic="true">
+            <div id="fair-answer" class="answer-main answer-neutral">Draw or pick an example</div>
+            <div id="fair-sub" class="answer-sub">&nbsp;</div>
+          </div>
+          <div id="fair-bars" class="bars" aria-label="Digit probabilities for two-collection network"></div>
+        </article>
+      </div>
+
+      <div class="examples-block">
+        <p class="section-label" id="examples-label">Try an example</p>
+        <div id="examples-row" class="examples-row" role="group" aria-labelledby="examples-label"></div>
+      </div>
+    </section>
+
+    <section class="explainer" aria-labelledby="explainer-title">
+      <h2 id="explainer-title">What is going on</h2>
+      <p>
+        The first network has only ten answers, so it must pick one. The second got an extra answer, "none of these", and practised it on letters, clothes, scribbles, and noise. It refuses strange things well, but it also refuses real digits from another collection ("Other 3"), because all its junk letters came from that collection. It learned the look of the collection. The third saw digits from both collections, and does better. Everything runs in the browser.
+      </p>
+    </section>
+  </main>
+
+  <script src="weights.js"></script>
+  <script src="examples.js"></script>
+  <script src="net.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
