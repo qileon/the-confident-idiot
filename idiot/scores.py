@@ -27,3 +27,38 @@ def energy_score(logits) -> np.ndarray:
     z = _to_np(logits).astype(np.float64)
     m = np.max(z, axis=-1)
     return m + np.log(np.sum(np.exp(z - m[:, None]), axis=-1))
+
+
+def fit_temperature(val_logits, val_labels) -> float:
+    """Fit positive temperature T minimizing validation NLL."""
+    z = _to_np(val_logits).astype(np.float64)
+    y = _to_np(val_labels).astype(np.int64)
+    idx = np.arange(len(y))
+
+    def nll(log_t: float) -> float:
+        t = math.exp(log_t)
+        s = z / t
+        m = np.max(s, axis=1)
+        lse = m + np.log(np.sum(np.exp(s - m[:, None]), axis=1))
+        return float(np.mean(lse - s[idx, y]))
+
+    lo, hi = -3.0, 4.0
+    phi = 0.5 * (math.sqrt(5.0) - 1.0)
+    c = hi - phi * (hi - lo)
+    d = lo + phi * (hi - lo)
+    fc, fd = nll(c), nll(d)
+    for _ in range(60):
+        if fc < fd:
+            hi, d, fd = d, c, fc
+            c = hi - phi * (hi - lo)
+            fc = nll(c)
+        else:
+            lo, c, fc = c, d, fd
+            d = lo + phi * (hi - lo)
+            fd = nll(d)
+    return math.exp(0.5 * (lo + hi))
+
+
+def temperature_score(logits, temperature: float) -> np.ndarray:
+    z = _to_np(logits).astype(np.float64)
+    return softmax_score(z / float(temperature))
