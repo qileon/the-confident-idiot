@@ -234,3 +234,126 @@ body {
 .example-caption {
   white-space: nowrap;
 }
+
+.cards-col {
+  grid-area: cards;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.answer-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px;
+  min-width: 0;
+}
+
+.card-title {
+  margin: 0 0 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.25;
+  min-height: 2.5em;
+}
+
+.answer-readout {
+  min-height: 60px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.answer-main {
+  font-size: 1.45rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+  color: var(--text);
+}
+
+.answer-main.answer-neutral {
+  font-size: 0.94rem;
+  font-weight: 450;
+  color: var(--muted);
+  padding-top: 4px;
+}
+
+.answer-sub {
+  margin-top: 4px;
+  font-size: 0.86rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-digit {
+  color: var(--muted);
+  text-align: right;
+  font-weight: 500;
+}
+
+.bar-row.is-top .bar-digit,
+.bar-row.is-top .bar-val {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.bar-track {
+  height: 6px;
+  background: var(--bar-track);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--bar-muted);
+  border-radius: 3px;
+}
+
+.bar-row.is-top .bar-fill {
+  background: var(--accent);
+}
+
+.bar-val {
+  color: var(--muted);
+  text-align: right;
+}
+
+.explainer {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  max-width: 68ch;
+}
+
+.explainer h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.explainer p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
